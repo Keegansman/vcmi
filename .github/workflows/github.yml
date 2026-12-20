@@ -17,7 +17,7 @@ concurrency:
 jobs:
   build-android:
     name: Build VCMI Sync 1.7.5 (Android ARM64)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     defaults:
       run:
@@ -96,6 +96,7 @@ jobs:
         gradleProperties=$(python3 CI/android/gradle_daily_props.py)
         androidOptions=("-DANDROID_GRADLE_PROPERTIES=$gradleProperties")
         androidOptions+=("-DCMAKE_C_COMPILER_LAUNCHER=ccache" "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache")
+        androidOptions+=("-DCMAKE_CXX_SCAN_FOR_MODULES:BOOL=OFF")
         cmake -DENABLE_CCACHE:BOOL=ON "${androidOptions[@]}" --preset android-conan-ninja-release
 
     - name: Build
