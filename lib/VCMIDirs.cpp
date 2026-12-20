@@ -12,6 +12,8 @@
 #include "VCMIDirs.h"
 #include "json/JsonNode.h"
 
+#include <fstream>
+
 #ifdef VCMI_IOS
 #include "iOS_utils.h"
 #elif defined(VCMI_ANDROID)
@@ -56,11 +58,12 @@ std::string IVCMIDirs::genHelpString() const
 void IVCMIDirs::init()
 {
 	// TODO: Log errors
+	boost::system::error_code ec;
 	bfs::create_directories(userDataPath());
 	bfs::create_directories(userCachePath());
 	bfs::create_directories(userConfigPath());
 	bfs::create_directories(userLogsPath());
-	bfs::create_directories(userSavePath());
+	bfs::create_directories(userSavePath(), ec);
 }
 
 #ifdef VCMI_WINDOWS
@@ -394,6 +397,7 @@ class VCMIDirsAndroid : public IVCMIDirsUNIX
 	std::string basePath;
 	std::string internalPath;
 	std::string nativePath;
+	std::string savesPath;
 public:
 	std::string libraryName(const std::string & basename) const override;
 	bfs::path fullLibraryPath(const std::string & desiredFolder, const std::string & baseLibName) const override;
@@ -402,6 +406,7 @@ public:
 	bfs::path userDataPath() const override;
 	bfs::path userCachePath() const override;
 	bfs::path userConfigPath() const override;
+	bfs::path userSavePath() const override;
 
 	std::vector<bfs::path> dataPaths() const override;
 
@@ -414,6 +419,7 @@ bfs::path VCMIDirsAndroid::libraryPath() const { return nativePath; }
 bfs::path VCMIDirsAndroid::userDataPath() const { return basePath; }
 bfs::path VCMIDirsAndroid::userCachePath() const { return userDataPath() / "cache"; }
 bfs::path VCMIDirsAndroid::userConfigPath() const { return userDataPath() / "config"; }
+bfs::path VCMIDirsAndroid::userSavePath() const { return savesPath.empty() ? (userDataPath() / "Saves") : bfs::path(savesPath); }
 
 bfs::path VCMIDirsAndroid::fullLibraryPath(const std::string & desiredFolder, const std::string & baseLibName) const
 {
@@ -436,6 +442,22 @@ void VCMIDirsAndroid::init()
 	basePath = envHelper.callStaticStringMethod(CAndroidVMHelper::NATIVE_METHODS_DEFAULT_CLASS, "dataRoot");
 	internalPath = envHelper.callStaticStringMethod(CAndroidVMHelper::NATIVE_METHODS_DEFAULT_CLASS, "internalDataRoot");
 	nativePath = envHelper.callStaticStringMethod(CAndroidVMHelper::NATIVE_METHODS_DEFAULT_CLASS, "nativePath");
+	savesPath = envHelper.callStaticStringMethod(CAndroidVMHelper::NATIVE_METHODS_DEFAULT_CLASS, "savesRoot");
+
+	boost::system::error_code ec;
+	const bfs::path dirsConfigPath = userConfigPath() / "dirs.json";
+	if (bfs::exists(dirsConfigPath, ec))
+	{
+		std::ifstream in(dirsConfigPath.string(), std::ios::binary);
+		if (in)
+		{
+			std::string buffer((std::istreambuf_iterator<char>(in)), {});
+			const JsonNode dirsConfig(reinterpret_cast<const std::byte *>(buffer.data()), buffer.size(), dirsConfigPath.string());
+			if (dirsConfig.isStruct() && dirsConfig["userSavePath"].isString() && !dirsConfig["userSavePath"].String().empty())
+				savesPath = dirsConfig["userSavePath"].String();
+		}
+	}
+
 	IVCMIDirsUNIX::init();
 }
 
