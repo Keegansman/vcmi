@@ -3,9 +3,11 @@ package eu.vcmi.vcmi;
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.DocumentsContract;
+import android.provider.Settings;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -44,6 +46,26 @@ public class ActivityLauncher extends org.qtproject.qt5.android.bindings.QtActiv
         SDL.setContext(this);
 
         applyImmersiveFullscreen();
+        ensureAllFilesAccess();
+    }
+
+    private boolean ensureAllFilesAccess()
+    {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager())
+        {
+            try
+            {
+                Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+                intent.setData(Uri.parse("package:" + getPackageName()));
+                startActivity(intent);
+            }
+            catch (Exception e)
+            {
+                startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+            }
+            return false;
+        }
+        return true;
     }
 
     @Override
@@ -89,6 +111,10 @@ public class ActivityLauncher extends org.qtproject.qt5.android.bindings.QtActiv
 
     public void onLaunchGameBtnPressed()
     {
+        if (!ensureAllFilesAccess())
+            return;
+
+        new File(NativeMethods.savesRoot()).mkdirs();
         startActivity(new Intent(ActivityLauncher.this, VcmiSDLActivity.class));
     }
 

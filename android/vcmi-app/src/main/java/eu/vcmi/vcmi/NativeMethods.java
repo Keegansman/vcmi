@@ -43,6 +43,14 @@ public class NativeMethods
         return root;
     }
 
+    @SuppressWarnings({Const.JNI_METHOD_SUPPRESS, "deprecation"})
+    public static String savesRoot()
+    {
+        File dir = new File(android.os.Environment.getExternalStorageDirectory(), "Sync/VCMI-Saves");
+        Log.i("Accessing saves root: " + dir.getAbsolutePath());
+        return dir.getAbsolutePath();
+    }
+
     // this path is visible only to this application; we can store base vcmi configs etc. there
     @SuppressWarnings(Const.JNI_METHOD_SUPPRESS)
     public static String internalDataRoot()
